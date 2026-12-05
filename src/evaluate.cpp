@@ -51,12 +51,19 @@ Value Eval::evaluate(const Eval::NNUE::Network&     network,
 Value scale_evaluation(Value nnue, const Position& pos) {
     int v = nnue;
 
-    // Scale the evaluation by total material
+    // 1. Giảm độ nhạy theo điểm chất (gốc là 90649 -> tăng lên 350000 để bot bớt sợ mất Tốt/quân nhẹ)
     int material = 521 * pos.count<PAWN>() + pos.non_pawn_material();
-    v += i64(material) * v / 90649;
+    v += i64(material) * v / 350000;
 
-    // Damp down the evaluation linearly when shuffling
-    v -= v * pos.rule50_count() / 189;
+    // 2. Thưởng điểm "ảo" khi trên bàn cờ còn nhiều quân nặng/nhẹ (khuyến khích giữ quân tấn công thay vì đổi hòa)
+    v += pos.non_pawn_material() / 25;
+
+    // 3. Kéo điểm về 0 cực gắt nếu đi lặp/câu giờ không ăn quân hoặc đẩy Tốt (gốc là 189 -> giảm còn 60)
+    v -= v * pos.rule50_count() / 60;
+
+    // 4. Đảo nhẹ tâm lý khi thế cờ hơi lép (nếu đang âm nhẹ từ -150 đến 0, cộng bù để bot dám thí quân phản công)
+    if (v < 0 && v > -150)
+        v += 65;
 
     // Guarantee that the evaluation does not hit the tablebase range
     v = std::clamp(v, VALUE_TB_LOSS_IN_MAX_PLY + 1, VALUE_TB_WIN_IN_MAX_PLY - 1);
