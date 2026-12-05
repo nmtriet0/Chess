@@ -1,0 +1,31 @@
+name: Build Stockfish Windows
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup MSYS2
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: MINGW64
+          update: false
+          install: make mingw-w64-x86_64-gcc
+
+      - name: Build Stockfish
+        shell: msys2 {0}
+        run: |
+          cd src
+          make -j build COMP=mingw ARCH=x86-64-sse41-popcnt
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: stockfish-windows
+          path: src/stockfish.exe
